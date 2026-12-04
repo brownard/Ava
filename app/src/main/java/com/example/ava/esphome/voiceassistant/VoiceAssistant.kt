@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.annotation.RequiresPermission
 import com.example.ava.esphome.Connected
 import com.example.ava.esphome.Disconnected
+import com.example.ava.esphome.wakeword.WakeWordVerification
 import com.example.ava.esphome.EspHomeState
 import com.example.ava.esphome.voiceassistant.VoiceTimer.Companion.timerFromEvent
 import com.example.esphomeproto.api.VoiceAssistantAnnounceRequest
@@ -71,6 +72,11 @@ class VoiceAssistant(
      */
     @Volatile
     var wakeWordAudioRequested = false
+        set(value) {
+            field = value
+            // Home Assistant double-checks wake words, so the on-device models can be less strict
+            WakeWordVerification.active = value
+        }
 
     private val isRinging: Boolean
         get() = _ringingTimer.value != null
