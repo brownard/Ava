@@ -18,9 +18,22 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.isActive
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** 1.5 s of 16 kHz 16-bit mono audio, the amount ESPHome and the Voice PE send before a wake word. */
+const val WAKE_WORD_AUDIO_BYTES = 16000 * 2 * 3 / 2
+
 sealed class AudioResult {
     data class Audio(val audio: ByteString) : AudioResult()
-    data class WakeDetected(val wakeWord: String) : AudioResult()
+    /**
+     * @param wakeWord The wake word phrase, e.g. "Hey Jarvis".
+     * @param wakeWordId The id of the wake word model.
+     * @param wakeWordAudio The last [WAKE_WORD_AUDIO_BYTES] of microphone audio up to and including
+     * the detection, so Home Assistant can verify the wake word. Empty if none was buffered.
+     */
+    data class WakeDetected(
+        val wakeWord: String,
+        val wakeWordId: String = "",
+        val wakeWordAudio: ByteString = ByteString.EMPTY
+    ) : AudioResult()
     class StopDetected() : AudioResult()
 }
 
@@ -106,17 +119,39 @@ class VoiceInputImpl(
         if (muted) emptyFlow()
         else currentInput.flatMapLatest { (microphone, wakeWords, stopWords) ->
             channelFlow {
+                // Rolling buffer of the most recent microphone audio, kept while not streaming,
+                // so the audio of the wake word itself can be sent to Home Assistant.
+                val recentAudio = ArrayDeque<ByteString>()
+                var recentAudioBytes = 0
                 while (isActive) {
                     val audio = microphone.read()
-                    if (isStreaming) {
+                    val streaming = isStreaming
+                    if (streaming) {
                         send(AudioResult.Audio(ByteString.copyFrom(audio)))
                         audio.rewind()
+                        recentAudio.clear()
+                        recentAudioBytes = 0
+                    } else {
+                        val chunk = ByteString.copyFrom(audio)
+                        audio.rewind()
+                        recentAudio.addLast(chunk)
+                        recentAudioBytes += chunk.size()
+                        // Drop old chunks while what is left still covers the full window
+                        while (recentAudio.size > 1 && recentAudioBytes - recentAudio.first().size() >= WAKE_WORD_AUDIO_BYTES) {
+                            recentAudioBytes -= recentAudio.removeFirst().size()
+                        }
                     }
                     // Always run audio through the models, even if not currently streaming, to keep
                     // their internal state up to date
                     wakeWord.detect(audio).forEach {
                         wakeWords[it]?.let { detected ->
-                            send(AudioResult.WakeDetected(detected.wakeWord.wake_word))
+                            val wakeWordAudio = if (streaming) ByteString.EMPTY else {
+                                val all = ByteString.copyFrom(recentAudio)
+                                all.substring(maxOf(0, all.size() - WAKE_WORD_AUDIO_BYTES))
+                            }
+                            recentAudio.clear()
+                            recentAudioBytes = 0
+                            send(AudioResult.WakeDetected(detected.wakeWord.wake_word, detected.id, wakeWordAudio))
                         } ?: stopWords[it]?.let {
                             send(AudioResult.StopDetected())
                         }
