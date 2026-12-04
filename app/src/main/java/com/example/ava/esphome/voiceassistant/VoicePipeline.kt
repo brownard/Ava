@@ -8,6 +8,7 @@ import com.example.esphomeproto.api.VoiceAssistantEvent
 import com.example.esphomeproto.api.VoiceAssistantEventResponse
 import com.example.esphomeproto.api.voiceAssistantAnnounceFinished
 import com.example.esphomeproto.api.voiceAssistantAudio
+import com.example.esphomeproto.api.voiceAssistantAudioSettings
 import com.example.esphomeproto.api.voiceAssistantRequest
 import com.google.protobuf.ByteString
 import com.google.protobuf.MessageLite
@@ -62,6 +63,14 @@ class VoicePipeline(
         sendMessage(voiceAssistantRequest {
             start = true
             this.wakeWordPhrase = wakeWordPhrase
+            // Without explicit settings protobuf sends a volume multiplier of 0.0, which newer
+            // Home Assistant versions apply to the microphone audio and so mute it.
+            // Ask for no processing: unchanged volume, no noise suppression, no auto gain.
+            audioSettings = voiceAssistantAudioSettings {
+                noiseSuppressionLevel = 0
+                autoGain = 0
+                volumeMultiplier = 1.0f
+            }
             if (wakeWordAudio != null) {
                 // Home Assistant forwards the audio fields only if the wake word id is set
                 wakeWordId = wakeWordAudio.wakeWordId
