@@ -52,7 +52,8 @@ class DeviceBuilder @Inject constructor(
                         VoiceAssistantFeature.API_AUDIO.flag or
                         VoiceAssistantFeature.TIMERS.flag or
                         VoiceAssistantFeature.ANNOUNCE.flag or
-                        VoiceAssistantFeature.START_CONVERSATION.flag
+                        VoiceAssistantFeature.START_CONVERSATION.flag or
+                        VoiceAssistantFeature.WAKE_WORD_AUDIO.flag
             },
             voiceAssistant = VoiceAssistant(
                 coroutineContext = coroutineContext,

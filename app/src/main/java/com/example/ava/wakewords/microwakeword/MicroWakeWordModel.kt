@@ -1,5 +1,7 @@
 package com.example.ava.wakewords.microwakeword
 
+import com.example.ava.esphome.wakeword.WakeWordVerification
+
 import org.tensorflow.lite.Interpreter
 import timber.log.Timber
 import java.nio.ByteBuffer
@@ -62,7 +64,7 @@ class MicroWakeWordModel(
         if (probabilities.size == slidingWindowSize)
             probabilities.removeFirst()
         probabilities.add(probability)
-        return probabilities.size == slidingWindowSize && probabilities.average() > probabilityCutoff
+        return probabilities.size == slidingWindowSize && probabilities.average() > WakeWordVerification.cutoffFor(id, probabilityCutoff)
     }
 
     override fun close() {

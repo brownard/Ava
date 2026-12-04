@@ -3,6 +3,7 @@ package com.example.ava
 import com.example.ava.esphome.microphone.Microphone
 import com.example.ava.esphome.voiceassistant.AudioResult
 import com.example.ava.esphome.voiceassistant.VoiceInputImpl
+import com.example.ava.esphome.voiceassistant.WAKE_WORD_AUDIO_BYTES
 import com.example.ava.esphome.wakeword.WakeWord
 import com.example.ava.settings.SettingState
 import com.example.ava.stubs.StubMicrophone
@@ -159,5 +160,35 @@ class VoiceInputTest {
 
         val result = voiceInput.start().first()
         assert(result is AudioResult.StopDetected)
+    }
+
+    @Test
+    fun should_include_last_1_5_seconds_of_audio_with_wake_detected() = runTest {
+        // 100 ms chunks of 16 kHz 16-bit audio, each filled with its own chunk number
+        val chunkBytes = 3200
+        var reads = 0
+        val microphone = object : StubMicrophone() {
+            override fun read(): ByteBuffer {
+                reads++
+                return ByteBuffer.wrap(ByteArray(chunkBytes) { reads.toByte() })
+            }
+        }
+        val wakeWords = listOf(stubWakeWordWithId(id = "wake", wakeWord = "wake"))
+        val voiceInput = createVoiceInput(
+            microphone = microphone,
+            // Detect on the 30th chunk, after 3 s of audio
+            wakeWord = object : StubWakeWord() {
+                override fun detect(audio: ByteBuffer): List<String> =
+                    if (reads == 30) listOf("wake") else emptyList()
+            },
+            availableWakeWords = wakeWords
+        )
+
+        val result = voiceInput.start().first() as AudioResult.WakeDetected
+        assertEquals("wake", result.wakeWordId)
+        assertEquals(WAKE_WORD_AUDIO_BYTES, result.wakeWordAudio.size())
+        // The last 15 chunks (16..30), oldest first, ending with the chunk of the detection
+        assertEquals(16, result.wakeWordAudio.byteAt(0).toInt())
+        assertEquals(30, result.wakeWordAudio.byteAt(WAKE_WORD_AUDIO_BYTES - 1).toInt())
     }
 }

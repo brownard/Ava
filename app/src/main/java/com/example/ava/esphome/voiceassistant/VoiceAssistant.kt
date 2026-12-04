@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.annotation.RequiresPermission
 import com.example.ava.esphome.Connected
 import com.example.ava.esphome.Disconnected
+import com.example.ava.esphome.wakeword.WakeWordVerification
 import com.example.ava.esphome.EspHomeState
 import com.example.ava.esphome.voiceassistant.VoiceTimer.Companion.timerFromEvent
 import com.example.esphomeproto.api.VoiceAssistantAnnounceRequest
@@ -63,6 +64,19 @@ class VoiceAssistant(
     val allTimers = combine(_pendingTimers, _ringingTimer) { pending, ringing ->
         listOfNotNull(ringing) + pending.values.sorted()
     }
+
+    /**
+     * Set when Home Assistant subscribes with the wake word audio flag, i.e. it will verify every
+     * active wake word on the server (HA 2026.12 "Next-generation voice"). Runs then start without
+     * a wake sound, so the user can talk straight through, and include the audio of the wake word.
+     */
+    @Volatile
+    var wakeWordAudioRequested = false
+        set(value) {
+            field = value
+            // Home Assistant double-checks wake words, so the on-device models can be less strict
+            WakeWordVerification.active = value
+        }
 
     private val isRinging: Boolean
         get() = _ringingTimer.value != null
@@ -202,20 +216,24 @@ class VoiceAssistant(
             is AudioResult.Audio -> pipeline?.processMicAudio(audioResult.audio)
 
             is AudioResult.WakeDetected ->
-                onWakeDetected(audioResult.wakeWord)
+                onWakeDetected(audioResult)
 
             is AudioResult.StopDetected ->
                 onStopDetected()
         }
     }
 
-    private suspend fun onWakeDetected(wakeWordPhrase: String) {
+    private suspend fun onWakeDetected(detection: AudioResult.WakeDetected) {
         // Allow using the wake word to stop the timer.
         // TODO: Should the assistant also wake?
         if (isRinging) {
             doStopTimer()
         } else {
-            doWakeAssistant(wakeWordPhrase)
+            val wakeWordAudio =
+                if (wakeWordAudioRequested && !detection.wakeWordAudio.isEmpty)
+                    WakeWordAudio(detection.wakeWordId, detection.wakeWordAudio)
+                else null
+            doWakeAssistant(detection.wakeWord, wakeWordAudio = wakeWordAudio)
         }
     }
 
@@ -229,7 +247,8 @@ class VoiceAssistant(
 
     private suspend fun doWakeAssistant(
         wakeWordPhrase: String = "",
-        isContinueConversation: Boolean = false
+        isContinueConversation: Boolean = false,
+        wakeWordAudio: WakeWordAudio? = null
     ) {
         // Multiple wake detections from the same wake word can be triggered
         // so ensure the assistant is only woken once. Currently this is
@@ -240,7 +259,12 @@ class VoiceAssistant(
         Timber.d("Wake assistant")
         resetState()
         pipeline = createPipeline()
-        if (!isContinueConversation) {
+        if (wakeWordAudio != null) {
+            // Home Assistant verifies the wake word from the audio sent with the request: start
+            // at once with no wake sound, so the command can follow the wake word directly.
+            Timber.d("Waking with ${wakeWordAudio.audio.size()} bytes of wake word audio for verification")
+            pipeline?.start(wakeWordPhrase, wakeWordAudio)
+        } else if (!isContinueConversation) {
             voiceOutput.duck()
             // Start streaming audio only after the wake sound has finished
             voiceOutput.playWakeSound {

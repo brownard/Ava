@@ -20,6 +20,7 @@ import com.example.esphomeproto.api.SubscribeHomeAssistantStatesRequest
 import com.example.esphomeproto.api.SubscribeLogsRequest
 import com.example.esphomeproto.api.SubscribeLogsResponse
 import com.example.esphomeproto.api.SubscribeVoiceAssistantRequest
+import com.example.esphomeproto.api.VoiceAssistantSubscribeFlag
 import com.example.esphomeproto.api.VoiceAssistantAnnounceRequest
 import com.example.esphomeproto.api.VoiceAssistantConfigurationRequest
 import com.example.esphomeproto.api.VoiceAssistantEventResponse
@@ -158,8 +159,13 @@ class EspHomeDevice(
                 sendMessage(listEntitiesDoneResponse { })
             }
 
-            is SubscribeVoiceAssistantRequest -> isSubscribedToVoiceAssistant.value =
-                message.subscribe
+            is SubscribeVoiceAssistantRequest -> {
+                isSubscribedToVoiceAssistant.value = message.subscribe
+                // HA re-subscribes with this flag when every active wake word can be verified
+                voiceAssistant.wakeWordAudioRequested = message.subscribe &&
+                        (message.flags and VoiceAssistantSubscribeFlag.VOICE_ASSISTANT_SUBSCRIBE_WAKE_WORD_AUDIO_VALUE) != 0
+                Timber.d("Voice assistant subscription: flags=${message.flags}, wake word audio=${voiceAssistant.wakeWordAudioRequested}")
+            }
 
             is VoiceAssistantConfigurationRequest,
             is VoiceAssistantSetConfiguration,
@@ -194,6 +200,7 @@ class EspHomeDevice(
     private suspend fun onDisconnected() {
         isSubscribedToEntityState.value = false
         isSubscribedToVoiceAssistant.value = false
+        voiceAssistant.wakeWordAudioRequested = false
         logger?.setLogLevel(LogLevel.LOG_LEVEL_NONE)
         _state.value = Disconnected
         voiceAssistant.onDisconnected()

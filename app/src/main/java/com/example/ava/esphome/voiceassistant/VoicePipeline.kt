@@ -8,12 +8,21 @@ import com.example.esphomeproto.api.VoiceAssistantEvent
 import com.example.esphomeproto.api.VoiceAssistantEventResponse
 import com.example.esphomeproto.api.voiceAssistantAnnounceFinished
 import com.example.esphomeproto.api.voiceAssistantAudio
+import com.example.esphomeproto.api.voiceAssistantAudioSettings
 import com.example.esphomeproto.api.voiceAssistantRequest
 import com.google.protobuf.ByteString
 import com.google.protobuf.MessageLite
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import timber.log.Timber
+
+/**
+ * The microphone audio up to and including a wake word detection, sent so Home Assistant can verify it.
+ */
+class WakeWordAudio(val wakeWordId: String, val audio: ByteString)
+
+/** Size of the audio messages the wake word audio is split into. */
+private const val WAKE_WORD_AUDIO_CHUNK_BYTES = 2048
 
 /**
  * Tracks the state of a voice pipeline run.
@@ -40,12 +49,33 @@ class VoicePipeline(
      * Requests that a new pipeline run be started.
      * Calls the stateChanged and listeningChanged callbacks with the initial state.
      */
-    suspend fun start(wakeWordPhrase: String = "") {
+    suspend fun start(wakeWordPhrase: String = "", wakeWordAudio: WakeWordAudio? = null) {
+        if (wakeWordAudio != null) {
+            // The wake word audio goes first in the stream, ahead of the live audio, and is sent
+            // with it once Home Assistant reports that the run has started
+            val audio = wakeWordAudio.audio
+            for (offset in 0 until audio.size() step WAKE_WORD_AUDIO_CHUNK_BYTES) {
+                micAudioBuffer.add(audio.substring(offset, minOf(offset + WAKE_WORD_AUDIO_CHUNK_BYTES, audio.size())))
+            }
+        }
         stateChanged(state)
         listeningChanged(state == Listening)
         sendMessage(voiceAssistantRequest {
             start = true
             this.wakeWordPhrase = wakeWordPhrase
+            // Without explicit settings protobuf sends a volume multiplier of 0.0, which newer
+            // Home Assistant versions apply to the microphone audio and so mute it.
+            // Ask for no processing: unchanged volume, no noise suppression, no auto gain.
+            audioSettings = voiceAssistantAudioSettings {
+                noiseSuppressionLevel = 0
+                autoGain = 0
+                volumeMultiplier = 1.0f
+            }
+            if (wakeWordAudio != null) {
+                // Home Assistant forwards the audio fields only if the wake word id is set
+                wakeWordId = wakeWordAudio.wakeWordId
+                wakeWordAudioBytes = wakeWordAudio.audio.size()
+            }
         })
     }
 
@@ -80,6 +110,12 @@ class VoicePipeline(
                 // background audio whilst the microphone is capturing voice
                 voiceOutput.duck()
                 updateState(Listening)
+            }
+
+            VoiceAssistantEvent.VOICE_ASSISTANT_WAKE_WORD_REJECTED -> {
+                // Home Assistant decided the wake word was a false detection: end quietly
+                Timber.d("Wake word rejected by Home Assistant")
+                fireEnded()
             }
 
             VoiceAssistantEvent.VOICE_ASSISTANT_STT_VAD_END, VoiceAssistantEvent.VOICE_ASSISTANT_STT_END -> {
