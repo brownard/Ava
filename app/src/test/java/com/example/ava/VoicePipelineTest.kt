@@ -67,6 +67,18 @@ class VoicePipelineTest {
     }
 
     @Test
+    fun should_send_unity_volume_multiplier_in_start_request() = runTest {
+        val sentMessages = mutableListOf<MessageLite>()
+        val pipeline = createPipeline(sendMessage = { sentMessages.add(it) })
+
+        pipeline.start()
+
+        val sentMessage = sentMessages.single() as VoiceAssistantRequest
+        assert(sentMessage.hasAudioSettings())
+        assertEquals(1f, sentMessage.audioSettings.volumeMultiplier)
+    }
+
+    @Test
     fun should_buffer_audio_received_before_running() = runTest {
         val sentMessages = mutableListOf<MessageLite>()
         val pipeline = createPipeline(sendMessage = { sentMessages.add(it) })

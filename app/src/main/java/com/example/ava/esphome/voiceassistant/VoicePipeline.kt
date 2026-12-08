@@ -8,12 +8,15 @@ import com.example.esphomeproto.api.VoiceAssistantEvent
 import com.example.esphomeproto.api.VoiceAssistantEventResponse
 import com.example.esphomeproto.api.voiceAssistantAnnounceFinished
 import com.example.esphomeproto.api.voiceAssistantAudio
+import com.example.esphomeproto.api.voiceAssistantAudioSettings
 import com.example.esphomeproto.api.voiceAssistantRequest
 import com.google.protobuf.ByteString
 import com.google.protobuf.MessageLite
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import timber.log.Timber
+
+private const val DEFAULT_VOLUME_MULTIPLIER = 1f
 
 /**
  * Tracks the state of a voice pipeline run.
@@ -46,6 +49,11 @@ class VoicePipeline(
         sendMessage(voiceAssistantRequest {
             start = true
             this.wakeWordPhrase = wakeWordPhrase
+            // Home Assistant applies the volume multiplier to the received audio,
+            // and an unset field is read as 0, which silences the audio.
+            audioSettings = voiceAssistantAudioSettings {
+                volumeMultiplier = DEFAULT_VOLUME_MULTIPLIER
+            }
         })
     }
 
