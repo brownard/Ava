@@ -19,6 +19,18 @@ data class AudioProcessingSettings(
     val audioSource: Int = MediaRecorder.AudioSource.VOICE_RECOGNITION,
     val audioMode: Int = AudioManager.MODE_NORMAL,
     val speakerphone: Boolean = false,
+    val microphoneDevice: MicrophoneDevice? = null,
+    val microphoneGain: Int = 0,
+)
+
+/**
+ * An input device, identified by its type and address because the ids Android
+ * assigns to devices can change between restarts.
+ */
+@Serializable
+data class MicrophoneDevice(
+    val type: Int,
+    val address: String = "",
 )
 
 private val DEFAULT = AudioProcessingSettings()
@@ -50,4 +62,16 @@ interface AudioProcessingSettingsStore : SettingsStore<AudioProcessingSettings> 
 
     val speakerphone: SettingState<Boolean>
         get() = setting(get = { this.speakerphone }, set = { copy(speakerphone = it) })
+
+    /**
+     * The input device to record from, or null to let Android choose.
+     */
+    val microphoneDevice: SettingState<MicrophoneDevice?>
+        get() = setting(get = { microphoneDevice }, set = { copy(microphoneDevice = it) })
+
+    /**
+     * The gain, in dB, applied to the recorded audio.
+     */
+    val microphoneGain: SettingState<Int>
+        get() = setting(get = { microphoneGain }, set = { copy(microphoneGain = it) })
 }

@@ -107,7 +107,9 @@ class DeviceBuilder @Inject constructor(
         audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager,
         audioSource = audioSource,
         audioMode = audioMode,
-        useSpeakerphone = speakerphone
+        useSpeakerphone = speakerphone,
+        microphoneDevice = microphoneDevice,
+        gainDb = microphoneGain
     )
 
     private suspend fun PlayerSettingsStore.toVoiceOutput(): VoiceOutputImpl {
