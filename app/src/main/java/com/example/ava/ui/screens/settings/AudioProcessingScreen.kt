@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.ava.R
 import com.example.ava.ui.screens.BackNavigationScreen
+import com.example.ava.ui.screens.settings.components.IntSetting
 import com.example.ava.ui.screens.settings.components.SelectSetting
 import com.example.ava.ui.screens.settings.components.SettingsList
 import com.example.ava.ui.screens.settings.components.SwitchSetting
@@ -69,6 +70,35 @@ fun AudioProcessingScreen(
                         viewModel.saveAudioSource(it)
                     }
                 }
+            )
+        }
+
+        item {
+            SelectSetting(
+                name = stringResource(R.string.label_microphone_device),
+                description = stringResource(R.string.description_microphone_device),
+                selected = audioProcessingState?.microphoneDevice,
+                items = audioProcessingState?.microphoneDevices,
+                enabled = enabled,
+                key = { it.key },
+                value = { it?.name ?: "" },
+                itemDescription = { it.description },
+                onConfirmRequest = {
+                    if (it != null) {
+                        viewModel.saveMicrophoneDevice(it)
+                    }
+                }
+            )
+        }
+
+        item {
+            IntSetting(
+                name = stringResource(R.string.label_microphone_gain),
+                description = stringResource(R.string.description_microphone_gain),
+                value = audioProcessingState?.microphoneGain,
+                enabled = enabled,
+                validation = { viewModel.validateMicrophoneGain(it) },
+                onConfirmRequest = { viewModel.saveMicrophoneGain(it) }
             )
         }
 

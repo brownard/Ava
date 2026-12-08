@@ -36,6 +36,29 @@ is provided below.
 
 - **Unprocessed**: Tuned for unprocessed (raw) audio, but may not be available on all devices, behaves like Default otherwise.
 
+## Microphone:
+Selects the input device to record from. By default Android chooses it, and on some devices its choice is not the
+built-in microphone: for example on TV boxes whose remote control has a microphone, Android may record from the remote
+instead of the box. Select the built-in microphone to use the device for hands-free wake word detection.
+
+- Default: **Default** (Android chooses)
+
+> [!NOTE]
+> If the selected microphone is not connected, Ava falls back to another input of the same type, or to the default.
+
+## Microphone gain:
+Amplifies the recorded audio by the given number of decibels (0-30), before wake word detection and before it is sent
+to Home Assistant. Some microphones, especially unprocessed built-in ones, record speech at a very low level: wake words
+are then only detected close to the device, and Home Assistant may not detect the voice command at all. Increase the
+gain until speech from your usual distance is reliably recognised; if loud speech close to the device becomes distorted,
+lower it.
+
+- Default: **0 dB** (no change)
+
+> [!TIP]
+> A [debug recording](#audio-processing) of a voice command shows the level Home Assistant receives: speech should be
+> clearly audible without clipping.
+
 ## Communication mode:
 Enables **Communication mode**, an Android audio mode tuned for live voice chat, potentially taking advantage of echo cancellation and noise suppression if available.
 However audio may be routed through the device's earpiece, negatively impacting audio quality and volume.

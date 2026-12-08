@@ -47,9 +47,22 @@
     <string name="description_audio_source_camcorder">Tuned for video recording, with the same orientation as the camera if available</string>
     <string name="description_audio_source_default">Default audio source</string>
     <string name="description_audio_source_unprocessed">Tuned for unprocessed (raw) sound if available, behaves like Default otherwise</string>
+    <string name="label_microphone_device">Microphone</string>
+    <string name="description_microphone_device">The input device to record from. Useful on devices where Android picks a different microphone than the built-in one, such as a remote control or a headset.</string>
+    <string name="label_microphone_device_default">Default</string>
+    <string name="description_microphone_device_default">Let Android choose the microphone</string>
+    <string name="label_microphone_device_unavailable">%1$s (not connected)</string>
+    <string name="label_microphone_device_type_builtin">Built-in microphone</string>
+    <string name="label_microphone_device_type_wired_headset">Wired headset</string>
+    <string name="label_microphone_device_type_usb">USB</string>
+    <string name="label_microphone_device_type_bluetooth">Bluetooth</string>
+    <string name="label_microphone_device_type_other">Input device type %1$d</string>
+    <string name="label_microphone_gain">Microphone gain (dB)</string>
+    <string name="description_microphone_gain">Amplify the recorded audio. Increase it if wake words or commands are only recognised close to the device, decrease it if loud speech is distorted. 0 dB leaves the audio unchanged.</string>
 
     <string name="validation_voice_satellite_name_empty">Name cannot be empty</string>
     <string name="validation_voice_satellite_port_invalid">Port must be between 1 and 65535</string>
+    <string name="validation_microphone_gain_invalid">Gain must be between 0 and %1$d dB</string>
     <string name="satellite_state_stopped">Stopped</string>
     <string name="satellite_state_disconnected">Disconnected</string>
     <string name="satellite_state_idle">Idle</string>
