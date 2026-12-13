@@ -28,7 +28,8 @@ data class MicrophoneState(
     val wakeWord: WakeWordWithId,
     val secondWakeWord: WakeWordWithId?,
     val wakeWords: List<WakeWordWithId>,
-    val customWakeWordLocation: Uri?
+    val customWakeWordLocation: Uri?,
+    val saveWakeAudio: Boolean
 )
 
 @HiltViewModel
@@ -50,7 +51,8 @@ class SettingsViewModel @Inject constructor(
                 wakeWord.id == settings.secondWakeWord
             },
             wakeWords = wakeWords,
-            customWakeWordLocation = settings.customWakeWordLocation?.toUri()
+            customWakeWordLocation = settings.customWakeWordLocation?.toUri(),
+            saveWakeAudio = settings.saveWakeAudio
         )
     }
 
@@ -112,6 +114,10 @@ class SettingsViewModel @Inject constructor(
 
     fun resetCustomWakeWordDirectory() = viewModelScope.launch {
         microphoneSettingsStore.customWakeWordLocation.set(null)
+    }
+
+    fun saveSaveWakeAudio(saveWakeAudio: Boolean) = viewModelScope.launch {
+        microphoneSettingsStore.saveWakeAudio.set(saveWakeAudio)
     }
 
     fun saveEnableWakeSound(enableWakeSound: Boolean) = viewModelScope.launch {

@@ -24,7 +24,8 @@ data class MicrophoneSettings(
     val secondWakeWord: String? = null,
     val stopWord: String = "stop",
     val customWakeWordLocation: String? = null,
-    val muted: Boolean = false
+    val muted: Boolean = false,
+    val saveWakeAudio: Boolean = false
 )
 
 private val DEFAULT = MicrophoneSettings()
@@ -78,6 +79,12 @@ interface MicrophoneSettingsStore : SettingsStore<MicrophoneSettings> {
      */
     val muted: SettingState<Boolean>
         get() = setting(get = { muted }, set = { copy(muted = it) })
+
+    /**
+     * Whether the audio that set off a wake word is saved to a file.
+     */
+    val saveWakeAudio: SettingState<Boolean>
+        get() = setting(get = { saveWakeAudio }, set = { copy(saveWakeAudio = it) })
 
     /**
      * Helper property that allows getting and setting [wakeWord] and [secondWakeWord] as a list.

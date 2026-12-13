@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
@@ -72,12 +73,15 @@ class VoiceInputImpl(
     override val activeWakeWords: SettingState<List<String>>,
     override val activeStopWords: SettingState<List<String>>,
     override val muted: SettingState<Boolean>,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Where to save the audio that set off a wake word, or null not to keep any. */
+    private val wakeCapture: Flow<WakeCapture?> = flowOf(null)
 ) : VoiceInput {
     private data class InputConfig(
         val microphone: Microphone,
         val activeWakeWords: Map<String, WakeWordWithId>,
-        val activeStopWords: Map<String, WakeWordWithId>
+        val activeStopWords: Map<String, WakeWordWithId>,
+        val wakeCapture: WakeCapture?
     )
 
     private val _isStreaming = AtomicBoolean(false)
@@ -91,23 +95,26 @@ class VoiceInputImpl(
     private val currentInput = combine(
         microphone,
         activeWakeWords,
-        activeStopWords
-    ) { microphone, activeWakeWords, activeStopWords ->
+        activeStopWords,
+        wakeCapture
+    ) { microphone, activeWakeWords, activeStopWords, wakeCapture ->
         InputConfig(
             microphone = microphone,
             activeWakeWords = getAvailableWakeWords().filter { it.id in activeWakeWords }
                 .associateBy { it.id },
             activeStopWords = getAvailableStopWords().filter { it.id in activeStopWords }
-                .associateBy { it.id }
+                .associateBy { it.id },
+            wakeCapture = wakeCapture
         )
     }
 
     override fun start() = muted.flatMapLatest { muted ->
         if (muted) emptyFlow()
-        else currentInput.flatMapLatest { (microphone, wakeWords, stopWords) ->
+        else currentInput.flatMapLatest { (microphone, wakeWords, stopWords, capture) ->
             channelFlow {
                 while (isActive) {
                     val audio = microphone.read()
+                    capture?.add(audio)
                     if (isStreaming) {
                         send(AudioResult.Audio(ByteString.copyFrom(audio)))
                         audio.rewind()
@@ -117,12 +124,14 @@ class VoiceInputImpl(
                     wakeWord.detect(audio).forEach {
                         wakeWords[it]?.let { detected ->
                             send(AudioResult.WakeDetected(detected.wakeWord.wake_word))
+                            capture?.save()
                         } ?: stopWords[it]?.let {
                             send(AudioResult.StopDetected())
                         }
                     }
                 }
             }.onStart {
+                capture?.clear()
                 microphone.start()
                 wakeWord.setWakeWords(wakeWords.values.toList() + stopWords.values.toList())
             }.onCompletion {

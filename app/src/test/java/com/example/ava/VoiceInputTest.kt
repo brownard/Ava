@@ -3,6 +3,11 @@ package com.example.ava
 import com.example.ava.esphome.microphone.Microphone
 import com.example.ava.esphome.voiceassistant.AudioResult
 import com.example.ava.esphome.voiceassistant.VoiceInputImpl
+import com.example.ava.esphome.voiceassistant.WakeCapture
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import com.example.ava.esphome.wakeword.WakeWord
 import com.example.ava.settings.SettingState
 import com.example.ava.stubs.StubMicrophone
@@ -24,6 +29,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class VoiceInputTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
     fun createVoiceInput(
         microphone: Microphone = StubMicrophone(),
         wakeWord: WakeWord = StubWakeWord(),
@@ -32,7 +40,8 @@ class VoiceInputTest {
         activeWakeWords: List<String> = availableWakeWords.map { it.id },
         activeStopWords: List<String> = availableStopWords.map { it.id },
         muted: SettingState<Boolean> = stubSettingState(false),
-        dispatcher: CoroutineDispatcher = Dispatchers.IO
+        dispatcher: CoroutineDispatcher = Dispatchers.IO,
+        wakeCapture: WakeCapture? = null
     ) = VoiceInputImpl(
         microphone = flowOf(microphone),
         wakeWord = wakeWord,
@@ -41,7 +50,8 @@ class VoiceInputTest {
         activeWakeWords = stubSettingState(activeWakeWords),
         activeStopWords = stubSettingState(activeStopWords),
         muted = muted,
-        dispatcher = dispatcher
+        dispatcher = dispatcher,
+        wakeCapture = flowOf(wakeCapture)
     )
 
     @Test
@@ -143,6 +153,22 @@ class VoiceInputTest {
             (result as AudioResult.WakeDetected).wakeWord,
             wakeWords[0].wakeWord.wake_word
         )
+    }
+
+    @Test
+    fun should_save_the_audio_when_a_wake_word_is_detected() = runTest {
+        val wakeWords = listOf(stubWakeWordWithId(id = "wake", wakeWord = "wake"))
+        val voiceInput = createVoiceInput(
+            microphone = object : StubMicrophone() {
+                override fun read(): ByteBuffer = ByteBuffer.wrap(ByteArray(320) { 7 })
+            },
+            availableWakeWords = wakeWords,
+            wakeCapture = WakeCapture(folder.root)
+        )
+
+        voiceInput.start().take(2).toList()
+
+        assertEquals(44 + 320, folder.root.listFiles()!!.single().readBytes().size)
     }
 
     @Test

@@ -201,6 +201,15 @@ fun SettingsScreen(
             )
         }
         item {
+            SwitchSetting(
+                name = stringResource(R.string.label_save_wake_audio),
+                description = stringResource(R.string.description_save_wake_audio),
+                value = microphoneState?.saveWakeAudio ?: false,
+                enabled = enabled,
+                onCheckedChange = { viewModel.saveSaveWakeAudio(it) }
+            )
+        }
+        item {
             IntSetting(
                 name = stringResource(R.string.label_voice_satellite_port),
                 value = satelliteState?.serverPort,

@@ -33,6 +33,8 @@
     <string name="label_trust_all_ssl_certs">Trust all SSL certificates</string>
     <string name="description_trust_all_ssl_certs">Allow connections using untrusted self-signed certificates</string>
 
+    <string name="label_save_wake_audio">Save wake word audio</string>
+    <string name="description_save_wake_audio">Save the 3 seconds that set off each wake word to Android/data/com.example.ava/files/wake, for improving wake word models. The newest 200 are kept</string>
     <string name="label_audio_processing">Audio processing</string>
     <string name="description_audio_processing">Configure advanced microphone audio processing settings</string>
     <string name="label_audio_source">Audio source</string>
