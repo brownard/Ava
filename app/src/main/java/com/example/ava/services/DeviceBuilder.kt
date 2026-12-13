@@ -15,6 +15,9 @@ import com.example.ava.esphome.entities.MediaPlayerEntity
 import com.example.ava.esphome.entities.SwitchEntity
 import com.example.ava.esphome.voiceassistant.VoiceAssistant
 import com.example.ava.esphome.voiceassistant.VoiceInputImpl
+import com.example.ava.esphome.voiceassistant.WakeCapture
+import java.io.File
+import kotlinx.coroutines.flow.map
 import com.example.ava.esphome.voiceassistant.VoiceOutputImpl
 import com.example.ava.server.ServerImpl
 import com.example.ava.settings.AudioProcessingSettingsStore
@@ -100,8 +103,12 @@ class DeviceBuilder @Inject constructor(
         availableStopWords = { get().availableStopWords(context) },
         activeWakeWords = activeWakeWords,
         activeStopWords = activeStopWords,
-        muted = muted
+        muted = muted,
+        wakeCapture = saveWakeAudio.map { if (it) wakeCapture() else null }
     )
+
+    private fun wakeCapture() =
+        context.getExternalFilesDir(null)?.let { WakeCapture(File(it, "wake")) }
 
     private fun AudioProcessingSettingsStore.toMicrophone() = audioRecordMicrophoneFlow(
         audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager,
