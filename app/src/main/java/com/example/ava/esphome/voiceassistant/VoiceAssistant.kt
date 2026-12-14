@@ -54,6 +54,13 @@ class VoiceAssistant(
     private val subscription = MutableSharedFlow<MessageLite>()
     private val _state = MutableStateFlow<EspHomeState>(Disconnected)
     val state = _state.asStateFlow()
+    private val _lastWakeWord = MutableStateFlow("")
+
+    /**
+     * The phrase of the wake word that started the current or most recent
+     * conversation, or empty if it was started another way.
+     */
+    val lastWakeWord = _lastWakeWord.asStateFlow()
 
     private var pipeline: VoicePipeline? = null
     private var announcement: Announcement? = null
@@ -241,6 +248,7 @@ class VoiceAssistant(
         resetState()
         pipeline = createPipeline()
         if (!isContinueConversation) {
+            _lastWakeWord.value = wakeWordPhrase
             voiceOutput.duck()
             // Start streaming audio only after the wake sound has finished
             voiceOutput.playWakeSound {

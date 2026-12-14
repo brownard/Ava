@@ -639,4 +639,44 @@ class VoiceAssistantTest {
         assertEquals(Listening, voiceAssistant.state.value)
         voiceAssistant.close()
     }
+
+    @Test
+    fun should_report_the_wake_word_that_woke_the_assistant() = runTest {
+        val voiceInput = StubVoiceInput()
+        val voiceAssistant = createVoiceAssistant(voiceInput = voiceInput)
+        assertEquals("", voiceAssistant.lastWakeWord.value)
+
+        voiceInput.audioResults.emit(AudioResult.WakeDetected("Hey Sunday"))
+        advanceUntilIdle()
+        assertEquals("Hey Sunday", voiceAssistant.lastWakeWord.value)
+
+        voiceAssistant.handleMessage(voiceAssistantEventResponse {
+            eventType = VoiceAssistantEvent.VOICE_ASSISTANT_RUN_END
+        })
+        advanceUntilIdle()
+        voiceInput.audioResults.emit(AudioResult.WakeDetected("Okay Computer"))
+        advanceUntilIdle()
+        assertEquals("Okay Computer", voiceAssistant.lastWakeWord.value)
+
+        voiceAssistant.close()
+    }
+
+    @Test
+    fun should_clear_the_wake_word_when_woken_another_way() = runTest {
+        val voiceInput = StubVoiceInput()
+        val voiceAssistant = createVoiceAssistant(voiceInput = voiceInput)
+
+        voiceInput.audioResults.emit(AudioResult.WakeDetected("Hey Sunday"))
+        advanceUntilIdle()
+        voiceAssistant.handleMessage(voiceAssistantEventResponse {
+            eventType = VoiceAssistantEvent.VOICE_ASSISTANT_RUN_END
+        })
+        advanceUntilIdle()
+
+        voiceAssistant.wakeAssistant()
+        advanceUntilIdle()
+        assertEquals("", voiceAssistant.lastWakeWord.value)
+
+        voiceAssistant.close()
+    }
 }
