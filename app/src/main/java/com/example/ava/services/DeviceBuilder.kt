@@ -13,6 +13,7 @@ import com.example.ava.esphome.android.microphone.audioRecordMicrophoneFlow
 import com.example.ava.esphome.android.wakeword.MicroWakeWord
 import com.example.ava.esphome.entities.MediaPlayerEntity
 import com.example.ava.esphome.entities.SwitchEntity
+import com.example.ava.esphome.entities.TextSensorEntity
 import com.example.ava.esphome.voiceassistant.VoiceAssistant
 import com.example.ava.esphome.voiceassistant.VoiceInputImpl
 import com.example.ava.esphome.voiceassistant.VoiceOutputImpl
@@ -41,6 +42,11 @@ class DeviceBuilder @Inject constructor(
         // Need a reference to voiceOutput as it needs to be passed to
         // both the VoiceAssistant and MediaPlayerEntity
         val voiceOutput = playerSettingsStore.toVoiceOutput()
+        val voiceAssistant = VoiceAssistant(
+            coroutineContext = coroutineContext,
+            voiceInput = microphoneSettingsStore.toVoiceInput(),
+            voiceOutput = voiceOutput
+        )
         return EspHomeDevice(
             coroutineContext = coroutineContext,
             port = satelliteSettings.serverPort,
@@ -54,11 +60,7 @@ class DeviceBuilder @Inject constructor(
                         VoiceAssistantFeature.ANNOUNCE.flag or
                         VoiceAssistantFeature.START_CONVERSATION.flag
             },
-            voiceAssistant = VoiceAssistant(
-                coroutineContext = coroutineContext,
-                voiceInput = microphoneSettingsStore.toVoiceInput(),
-                voiceOutput = voiceOutput
-            ),
+            voiceAssistant = voiceAssistant,
             logger = TimberLogger(),
             entities = listOf(
                 MediaPlayerEntity(
@@ -88,7 +90,14 @@ class DeviceBuilder @Inject constructor(
                     name = "Repeat Timer Sound",
                     objectId = "repeat_timer_sound",
                     getState = playerSettingsStore.repeatTimerFinishedSound
-                ) { playerSettingsStore.repeatTimerFinishedSound.set(it) }
+                ) { playerSettingsStore.repeatTimerFinishedSound.set(it) },
+                TextSensorEntity(
+                    key = 4,
+                    name = "Last Wake Word",
+                    objectId = "last_wake_word",
+                    icon = "mdi:account-voice",
+                    getState = voiceAssistant.lastWakeWord
+                )
             )
         )
     }
